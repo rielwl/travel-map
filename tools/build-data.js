@@ -1,19 +1,17 @@
 #!/usr/bin/env node
 /*
- * Regenerates the derived data files in ../data.
+ * Regenerates data/iso-lookup.json.
  *
  *   node tools/build-data.js
  *
  * Needs the source datasets, which are NOT committed (they are large and only
  * used here). Install them first, from the repo root:
  *
- *   npm install --no-save world-atlas@2.0.2 world-countries@5.1.0 all-the-cities@3.1.0
+ *   npm run data:setup
  *
- * Produces:
- *   data/iso-lookup.json  ISO 3166-1 numeric -> alpha-3 + display name.
- *                         world-atlas identifies countries by NUMERIC id
- *                         ("620"), not alpha-3, so every join goes through here.
- *   data/cities.json      ~1000 major cities for the "add a place" typeahead.
+ * Produces data/iso-lookup.json: ISO 3166-1 numeric -> alpha-3 + display name.
+ * world-atlas identifies countries by NUMERIC id ("620"), not alpha-3, so
+ * every join in the app goes through this file.
  *
  * data/places.json is hand-maintained and is never written by this script.
  */
@@ -23,26 +21,21 @@ const path = require("path");
 
 const OUT = path.join(__dirname, "..", "data");
 
-// Enough cities to reach down to roughly 80k population. 1000 sounds like
-// plenty until you notice it stops around 600k and cannot find Porto or
-// Valparaíso — ordinary travel destinations. Clicking the map still covers
-// anything missing, but the typeahead should handle the common case.
-const CITY_TARGET = 5000;
-
 function load(mod, what) {
   try {
     return require(mod);
   } catch (e) {
     console.error(`\nMissing dataset: ${mod} (${what})`);
     console.error("Install the sources first:\n");
-    console.error("  npm install --no-save world-atlas@2.0.2 world-countries@5.1.0 all-the-cities@3.1.0\n");
+    console.error("  npm run data:setup\n");
     process.exit(1);
   }
 }
 
-const topo = load("world-atlas/countries-110m.json", "country geometry");
+// 50m, matching WORLD_URL in js/map.js. It carries more geometries than
+// 110m, so a lookup built from the coarser file would miss some of them.
+const topo = load("world-atlas/countries-50m.json", "country geometry");
 const countries = load("world-countries/countries.json", "ISO codes");
-const cities = load("all-the-cities", "city list");
 
 /* ---------- iso-lookup.json ---------- */
 
@@ -105,61 +98,4 @@ fs.writeFileSync(path.join(OUT, "iso-lookup.json"), JSON.stringify(lookup) + "\n
 console.log(
   `iso-lookup.json  ${geoms.length} geometries, all resolved` +
   (synthesised.length ? ` (uncoded: ${synthesised.join(", ")})` : "")
-);
-
-/* ---------- cities.json ---------- */
-
-const alpha2ToIso3 = {};
-for (const c of countries) if (c.cca2) alpha2ToIso3[c.cca2] = c.cca3;
-
-const ranked = cities
-  .filter(c => c.population > 0 && c.loc && alpha2ToIso3[c.country])
-  .sort((a, b) => b.population - a.population);
-
-// Take the largest cities, but guarantee at least one per country that the map
-// can actually draw — otherwise small countries are unreachable in the
-// typeahead and you can never tint them without clicking the map.
-const drawableIso3 = new Set(geoms.map(g => lookup.numericToIso3[String(g.id)]));
-const picked = [];
-const seenCountry = new Set();
-const seenKey = new Set();
-
-function push(c) {
-  const iso3 = alpha2ToIso3[c.country];
-  const key = c.name + "|" + iso3;
-  if (seenKey.has(key)) return false;
-  seenKey.add(key);
-  seenCountry.add(iso3);
-  picked.push({
-    n: c.name,
-    c: iso3,
-    // Stored [lon, lat] — the order d3 projections take, so nothing has to
-    // remember to swap it downstream.
-    p: [round(c.loc.coordinates[0]), round(c.loc.coordinates[1])]
-  });
-  return true;
-}
-const round = n => Math.round(n * 1e4) / 1e4;
-
-for (const c of ranked) {
-  if (picked.length >= CITY_TARGET) break;
-  push(c);
-}
-
-// Backfill countries the population ranking missed.
-for (const iso3 of drawableIso3) {
-  if (seenCountry.has(iso3)) continue;
-  const best = ranked.find(c => alpha2ToIso3[c.country] === iso3);
-  if (best) push(best);
-}
-
-picked.sort((a, b) => a.n.localeCompare(b.n));
-
-fs.writeFileSync(path.join(OUT, "cities.json"), JSON.stringify(picked) + "\n");
-const kb = (fs.statSync(path.join(OUT, "cities.json")).size / 1024).toFixed(0);
-const covered = [...drawableIso3].filter(c => seenCountry.has(c)).length;
-const uncovered = [...drawableIso3].filter(c => !seenCountry.has(c));
-console.log(
-  `cities.json      ${picked.length} cities, ${covered}/${drawableIso3.size} drawable countries covered, ${kb}KB` +
-  (uncovered.length ? `\n                 no city for: ${uncovered.join(", ")}` : "")
 );

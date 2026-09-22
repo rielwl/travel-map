@@ -66,25 +66,14 @@ delete the embed block and re-add it — Notion caches hard.
 
 ## Adding places
 
-Two ways to set a location, because a static page has no geocoder:
+Edit `data/places.json` and commit — that is the whole flow. The page rebuilds
+itself from the file on next load, and Pages redeploys on push.
 
-- **Click the map** — drops a pin where you clicked and fills in the country by
-  working out which country polygon contains that point.
-- **Type a place name** — picks from the ~5000 cities bundled in
-  `data/cities.json`, which fills coordinates and country for you. The search
-  ignores accents, so "Valparaiso" finds Valparaíso.
-
-New places show up immediately and are held in `localStorage` as a working
-draft. **A draft is not saved anywhere permanent.** To keep it:
-
-1. **Copy updated places.json**
-2. In GitHub, open `data/places.json` → pencil icon → select all → paste
-3. **Commit changes**
-
-On the next load the committed file wins and the entry drops out of the draft,
-so nothing appears twice. Your travel history ends up as a plain JSON file in
-your own repo — readable, portable, and in git history. That is the payoff for
-the extra commit step.
+The map is deliberately **read-only**. A static page has nowhere to save to, so
+an in-page editor could only ever write to that one browser's `localStorage`
+until you pasted it back into the file by hand — and inside a Notion iframe
+browsers often block that storage outright. The file is the source of truth and
+the only way in.
 
 ### `data/places.json`
 
@@ -102,6 +91,10 @@ the extra commit step.
 }
 ```
 
+`iso3` is what tints the country, so it has to be right — it is the ISO 3166-1
+alpha-3 code. `lat`/`lon` place the pin; note the order is latitude then
+longitude in the file, but d3 takes `[lon, lat]`, which the code handles.
+
 `note` can be left `""` — the detail card simply omits it. Worth remembering
 that this page is public: a note is published the moment you commit it.
 
@@ -111,10 +104,9 @@ the stats — they just sort to the bottom of the list, show `—` in the year
 column, and are reachable through a **No year** option that appears in the year
 filter only when something is actually undated.
 
-`to` is `""` for a single-year entry, and can only be set if `from` is — a `to`
-on its own has nothing to run from.
+`to` is `""` for a single-year entry, and only means anything if `from` is set.
 
-`id` must be unique. The app builds it as `city-slug` + `-` + `from`, or just
+`id` must be unique. The convention is `city-slug` + `-` + `from`, or just
 `city-slug` when there is no year.
 
 ---
@@ -125,12 +117,11 @@ on its own has nothing to run from.
 index.html            page shell — static markup, filled in by js/app.js
 css/tokens.css        design tokens — the palette lives here and nowhere else
 css/app.css           component styles
-js/map.js             d3-geo rendering, clustering, zoom, click-to-drop-pin
-js/app.js             state, filtering, side column, draft/commit flow
+js/map.js             d3-geo rendering, clustering, zoom
+js/app.js             state, filtering, side column
 data/places.json      your places — the only file you edit by hand
 data/iso-lookup.json  ISO numeric -> alpha-3 -> name  (generated)
-data/cities.json      ~5000 cities for the typeahead (generated)
-tools/build-data.js   regenerates the two generated files
+tools/build-data.js   regenerates iso-lookup.json
 test/                 browser tests — see Testing below
 ```
 
@@ -153,7 +144,7 @@ because the bytes really do match.
 
 | suite | covers |
 |---|---|
-| `page` | layout, the country join, selection, the add flow, filters, zoom, both themes, mobile, the empty state, blocked storage |
+| `page` | layout, the country join, selection, filters, zoom, both themes, mobile, the empty state, blocked storage, and that no editor remains |
 | `undated` | places with no year |
 | `clusters` | grouping, splitting on zoom, activation, keyboard reach |
 | `places` | the real `data/places.json` — every place pinned, every country tinted |
@@ -190,15 +181,17 @@ on country name does not line up and is not attempted anywhere in the code.
 If a country will not tint, the browser console has two helpers:
 
 ```js
-__pmmap.hasCountry("SGP")   // false -> 110m has no polygon for it at all
-__pmmap.stepOf("PRT")       // 1..3 -> which visited fill it ended up with
+__pmmap.hasCountry("SGP")      // is there a polygon for it at all?
+__pmmap.stepOf("PRT")          // 1..3 -> which visited fill it ended up with
+__pmmap.partsLit("FRA")        // {lit, total} landmasses tinted
+__pmmap.countryAt([2.35, 48.9]) // which country a [lon, lat] falls in
 ```
 
 ### Regenerating the data files
 
 ```bash
-npm install --no-save world-atlas@2.0.2 world-countries@5.1.0 all-the-cities@3.1.0
-node tools/build-data.js
+npm run data:setup
+npm run data
 ```
 
 It refuses to write anything if a country in the map cannot be resolved to an
@@ -210,8 +203,9 @@ hand-maintained and is never touched by the script.
 ## Known limitation
 
 **Two coastal places sit just off the coastline.** At 50m, Xiamen and Malacca
-project into water by a hair. This only affects the reverse lookup used by
-click-to-drop-pin; their own pins and their countries' tints are unaffected.
+project into water by a hair. Nothing in the page depends on this — their pins
+and their countries' tints are unaffected — but `__pmmap.countryAt()` returns
+nothing for those two points.
 
 Dropping to `countries-110m.json` in `js/map.js` cuts the map payload from
 230KB to 38KB gzipped, at the cost of losing small countries entirely
@@ -235,7 +229,7 @@ these are the calls made:
 | Pan/zoom | Not specified | d3-zoom, clamped, double-click resets | Build spec asked for it. Pins counter-scale so they hold their size |
 
 Additions not in the artboards, all built in the existing button/card language:
-the theme toggle, the hover tooltip, the zoom controls and the draft banner.
+the theme toggle, the hover tooltip and the zoom controls.
 The clustered pin state IS from the style tile (disc r 6.4, count in Plex Mono
 7.5px on `--on-accent`); the splitting-on-zoom behaviour around it is not, since
 the design specified the state but not the interaction.

@@ -83,47 +83,6 @@ const ALL_UNDATED = MIXED.map(p => Object.assign({}, p, { from: "", id: p.id.rep
   note(d2.years === "All years,No year", `year select offers only All + No year (${d2.years})`);
   note(p2.errors.length === 0, "all-undated console clean" + (p2.errors.length ? ": "+p2.errors.slice(0,3).join(" | ") : ""));
 
-  console.log("\nadding an undated place through the form");
-  const p3 = await H.pageWith(ctx, MIXED);
-  await p3.click('.pm-hdactions [data-act="add"]');
-  await p3.waitForTimeout(250);
-  await p3.fill('[data-f="city"]', "Reykjavik");
-  await p3.waitForTimeout(300);
-  await p3.click(".pm-acb");
-  await p3.waitForTimeout(200);
-  await p3.click('[data-act="save"]');          // no year entered at all
-  await p3.waitForTimeout(400);
-  const saved = await p3.evaluate(() => ({
-    hint: (document.querySelector("[data-formhint]")||{}).textContent,
-    stillForm: !!document.querySelector(".pm-form"),
-    pins: COUNT(),
-    card: (document.querySelector(".pm-dcity")||{}).textContent,
-    kicker: document.querySelectorAll(".pm-kicker").length,
-    json: (document.querySelector("[data-act=\"copy\"]") ? "has-copy" : "no-copy")
-  }));
-  console.log("   ", JSON.stringify(saved));
-  note(!saved.stillForm, "saves with no year rather than rejecting");
-  note(saved.pins === 6, `pin added (${saved.pins})`);
-  note(saved.kicker === 0, `no kicker for the new undated place (${saved.kicker})`);
-
-  // "To" without "From" must still be rejected.
-  await p3.click('.pm-hdactions [data-act="add"]');
-  await p3.waitForTimeout(250);
-  await p3.fill('[data-f="city"]', "Oslo");
-  await p3.waitForTimeout(300);
-  await p3.click(".pm-acb");
-  await p3.waitForTimeout(200);
-  await p3.fill('[data-f="to"]', "2020");
-  await p3.click('[data-act="save"]');
-  await p3.waitForTimeout(300);
-  const bad = await p3.evaluate(() => ({
-    stillForm: !!document.querySelector(".pm-form"),
-    hint: (document.querySelector("[data-formhint]")||{}).textContent
-  }));
-  console.log("   ", JSON.stringify(bad));
-  note(bad.stillForm && /To on its own|Add a From/.test(bad.hint), `a To with no From is rejected ("${bad.hint}")`);
-  note(p3.errors.length === 0, "form console clean" + (p3.errors.length ? ": "+p3.errors.slice(0,3).join(" | ") : ""));
-
   await b.close();
   R.finish();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -111,41 +111,28 @@ const FIXTURE = H.fixture("sample44.json");
   note(sel.rowSel === 1, `exactly one row highlighted (${sel.rowSel})`);
   await page.screenshot({ path: H.shot("02-desktop-selected.png"), fullPage: true });
 
-  /* ---------- add panel ---------- */
-  console.log("\nadd panel");
+  /* ---------- the editor is gone ---------- */
+  console.log("\nread-only");
   await page.click('[data-act="close"]');
-  await page.click('.pm-hdactions [data-act="add"]');
-  await page.waitForTimeout(200);
-  // Typed WITHOUT the accent, to prove the search folds diacritics.
-  await page.fill('[data-f="city"]', "Valparaiso");
-  await page.waitForTimeout(300);
-  const ac = await page.evaluate(() => ({
-    open: !document.querySelector("[data-ac]").hidden,
-    hits: [...document.querySelectorAll(".pm-acb span")].map(e => e.textContent),
-    adding: document.querySelector(".pm-map").classList.contains("is-adding")
+  await page.waitForTimeout(150);
+  const editor = await page.evaluate(() => ({
+    addButtons: document.querySelectorAll('[data-act="add"], [data-act="save"], [data-act="copy"], [data-act="discard"]').length,
+    formBits: document.querySelectorAll(".pm-form, .pm-fields, [data-f], [data-ac], .pm-acb").length,
+    draft: document.querySelectorAll(".pm-draft, [data-draft]").length,
+    inputs: document.querySelectorAll("input, textarea").length,
+    headerButtons: [...document.querySelectorAll(".pm-hdactions button")].map(b => b.getAttribute("data-act"))
   }));
-  console.log("   ", JSON.stringify(ac));
-  note(ac.open, "typeahead opens");
-  note(ac.hits.includes("Valparaíso"), `accent-folded search finds Valparaíso (${ac.hits.join(", ")})`);
-  note(ac.adding, "map goes into pin-drop mode");
-  await page.screenshot({ path: H.shot("03-desktop-add.png"), fullPage: true });
+  console.log("   ", JSON.stringify(editor));
+  note(editor.addButtons === 0, `no add/save/copy/discard controls (${editor.addButtons})`);
+  note(editor.formBits === 0, `no form or typeahead markup (${editor.formBits})`);
+  note(editor.draft === 0, `no draft banner slot (${editor.draft})`);
+  note(editor.inputs === 0, `no text inputs anywhere (${editor.inputs})`);
+  note(editor.headerButtons.length === 1 && editor.headerButtons[0] === "theme",
+    `header holds only the theme toggle (${editor.headerButtons.join(", ")})`);
 
-  // Pick a city, fill a year, save — then the draft banner should appear.
-  await page.click('.pm-acb:has-text("Valparaíso")');
-  await page.waitForTimeout(200);
-  await page.fill('[data-f="from"]', "2025");
-  await page.click('[data-act="save"]');
-  await page.waitForTimeout(400);
-  const saved = await page.evaluate(() => ({
-    draft: !!document.querySelector(".pm-draft"),
-    banner: (document.querySelector(".pm-draftl") || {}).textContent,
-    pins: COUNT(),
-    card: (document.querySelector(".pm-dcity") || {}).textContent
-  }));
-  console.log("   ", JSON.stringify(saved).slice(0, 260));
-  note(saved.draft, "draft banner appears after save");
-  note(saved.pins === expected.length + 1, `new pin rendered (${saved.pins})`);
-  await page.screenshot({ path: H.shot("04-desktop-draft.png"), fullPage: true });
+  // Nothing should be written to storage except the theme.
+  const keys = await page.evaluate(() => { try { return Object.keys(localStorage); } catch (e) { return ["<blocked>"]; } });
+  note(keys.filter(k => k !== "pm-theme").length === 0, `storage holds only the theme (${keys.join(", ") || "empty"})`);
 
   /* ---------- filters ----------
      Year is the only filter now; the lived/visited/passed control is gone. */

@@ -70,11 +70,6 @@ a:hover { color: var(--ink); }
   cursor: pointer;
 }
 .pm-btn:hover { border-color: var(--accent-edge); color: var(--accent); }
-.pm-btn.is-on { border-color: var(--accent-edge); color: var(--accent); background: var(--accent-soft); }
-.pm-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pm-btn-primary:hover { color: var(--on-accent); opacity: .88; }
-.pm-btn[disabled] { opacity: .45; cursor: default; }
-.pm-btn[disabled]:hover { border-color: var(--rule); color: var(--ink); }
 
 /* Theme toggle — not in the artboards; built in the button language above. */
 .pm-btn-icon { padding: 9px 10px; font-size: 12px; line-height: 1; }
@@ -127,7 +122,6 @@ a:hover { color: var(--ink); }
   padding: 6px;
 }
 .pm-map { display: block; width: 100%; height: auto; touch-action: none; }
-.pm-map.is-adding { cursor: crosshair; }
 
 .pm-sphere { fill: var(--panel); stroke: var(--rule); stroke-width: .6; }
 .pm-grat { fill: none; stroke: var(--grat); stroke-width: .4; }
@@ -283,78 +277,6 @@ a:hover { color: var(--ink); }
 }
 .pm-note { margin: 0; font: 300 13.5px/1.55 Spectral, serif; color: var(--ink-2); text-wrap: pretty; }
 
-.pm-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
-.pm-field { display: flex; flex-direction: column; gap: 5px; position: relative; }
-.pm-field > span {
-  font: 400 9.5px/1 "IBM Plex Mono", monospace;
-  letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
-}
-.pm-wide { grid-column: 1 / -1; }
-.pm-field input, .pm-field textarea {
-  font: 400 13px/1.4 Spectral, serif;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  padding: 8px 9px;
-  resize: none;
-  width: 100%;
-}
-.pm-field input:focus, .pm-field textarea:focus { outline: none; border-color: var(--accent-edge); }
-.pm-field input::placeholder, .pm-field textarea::placeholder { color: var(--ink-3); }
-.pm-formactions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
-
-.pm-hint {
-  font: 400 9.5px/1.45 "IBM Plex Mono", monospace;
-  letter-spacing: .06em; color: var(--ink-3);
-}
-.pm-err { color: var(--accent); }
-
-/* Typeahead over data/cities.json — fills lat/lon and iso3 without a geocoder. */
-.pm-ac {
-  position: absolute; z-index: 3; top: 100%; left: 0; right: 0;
-  margin-top: 3px;
-  max-height: 148px; overflow-y: auto;
-  background: var(--panel);
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  scrollbar-width: thin;
-}
-.pm-ac[hidden] { display: none; }
-.pm-acb {
-  display: flex; justify-content: space-between; gap: 8px; width: 100%;
-  padding: 7px 9px;
-  background: transparent; border: 0;
-  border-bottom: 1px solid var(--rule-soft);
-  text-align: left; cursor: pointer;
-  font: 400 12px/1.2 Spectral, serif;
-  color: var(--ink);
-}
-.pm-acb:last-child { border-bottom: 0; }
-.pm-acb:hover, .pm-acb.is-on { background: var(--accent-soft); color: var(--accent); }
-.pm-acb em {
-  font: 400 9.5px/1 "IBM Plex Mono", monospace;
-  letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
-  font-style: normal; align-self: center;
-}
-
-/* ---------- draft banner ---------- */
-
-.pm-draft {
-  display: flex; flex-direction: column; gap: 8px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-edge);
-  border-radius: 6px;
-  padding: 11px 12px;
-}
-.pm-draftl {
-  font: 400 10px/1.5 "IBM Plex Mono", monospace;
-  letter-spacing: .06em; color: var(--ink-2);
-}
-.pm-draftl b { color: var(--accent); font-weight: 500; }
-.pm-draftactions { display: flex; gap: 6px; flex-wrap: wrap; }
-.pm-draft .pm-btn { padding: 7px 9px; font-size: 10px; }
-
 /* ---------- empty state ---------- */
 
 .pm-empty {
@@ -367,10 +289,12 @@ a:hover { color: var(--ink); }
 .pm-emptymark { font-size: 22px; color: var(--accent); line-height: 1; }
 .pm-emptyh { margin: 0; font: 500 19px/1.1 Spectral, serif; }
 .pm-emptyp { margin: 0; font: 300 13.5px/1.55 Spectral, serif; color: var(--ink-2); }
-.pm-emptyhint {
-  margin: 2px 0 0;
-  font: 400 10px/1.4 "IBM Plex Mono", monospace;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
+.pm-emptyp code {
+  font: 400 12px/1 "IBM Plex Mono", monospace;
+  color: var(--ink);
+  background: var(--panel-2);
+  border-radius: 3px;
+  padding: 1px 4px;
 }
 
 /* ---------- responsive ----------
@@ -397,5 +321,4 @@ a:hover { color: var(--ink); }
 
 @media (max-width: 420px) {
   .pm-hd { flex-direction: column; gap: 12px; }
-  .pm-fields { grid-template-columns: 1fr; }
-}
+  }

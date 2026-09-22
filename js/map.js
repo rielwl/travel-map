@@ -1,4 +1,5 @@
-/* Map rendering: d3-geo + Natural Earth 110m geometry.
+/* Map rendering: d3-geo + Natural Earth 50m geometry. Read-only — the map
+ * draws what it is given and reports clicks and hovers back.
  *
  * Two things here matter more than they look:
  *
@@ -6,9 +7,9 @@
  *    alpha-3 and not name. Every join goes through data/iso-lookup.json.
  *    Matching on `properties.name` does not line up and is not attempted.
  *
- * 2. The base layers (sphere, graticule, ~177 country paths) are built once and
- *    then only ever have their `class` attribute rewritten. Re-serialising the
- *    country paths on each filter or selection is visibly slow.
+ * 2. The base layers (sphere, graticule, one path per landmass) are built once
+ *    and then only ever have their `class` attribute rewritten. Re-serialising
+ *    them on each filter or selection is visibly slow.
  */
 (function () {
   "use strict";
@@ -58,7 +59,6 @@
     var pathByIso3 = {};
     var pinById = {};
     var state = { visits: {}, places: [], selectedId: null, isDim: null };
-    var adding = false;
 
     /* ---------- load ---------- */
 
@@ -139,7 +139,6 @@
 
       svg.call(zoom).on("dblclick.zoom", null);
       svg.on("dblclick", function () { api.resetZoom(); });
-      svg.on("click", onSvgClick);
 
       wrap.insertBefore(svg.node(), wrap.firstChild);
       transform = d3.zoomIdentity;
@@ -473,28 +472,9 @@
     api.zoomBy = function (f) { svg.transition().duration(150).call(zoom.scaleBy, f); };
     api.resetZoom = function () { svg.transition().duration(150).call(zoom.transform, d3.zoomIdentity); };
 
-    /* ---------- click to drop a pin ---------- */
-
-    function onSvgClick(event) {
-      if (!adding || !opts.onMapClick) return;
-      var pt = d3.pointer(event, svg.node());
-      var map = transform.invert(pt);
-      var ll = proj.invert(map);
-      if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return;
-      // Natural Earth projects the whole globe into a rounded rectangle; a
-      // click in the corner inverts to a lon/lat that does not project back to
-      // where it was clicked. Reject those rather than dropping a pin in a
-      // place the user did not click.
-      var back = proj(ll);
-      if (!back || Math.hypot(back[0] - map[0], back[1] - map[1]) > 1) return;
-      opts.onMapClick(ll, api.countryAt(ll));
-    }
-
-    api.setAdding = function (on) {
-      adding = !!on;
-      if (svg) svg.classed("is-adding", adding);
-    };
-
+    /* Not wired to anything in the UI — kept as an inspection helper, and
+       used by the tests to confirm every place really is inside the country
+       its data claims. */
     api.countryAt = function (ll) {
       for (var i = 0; i < features.length; i++) {
         if (features[i].iso3 && d3.geoContains(features[i], ll)) {
@@ -560,10 +540,7 @@
       if (!features) return;
       if (currentSize() === size) return;
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () {
-        build();
-        api.setAdding(adding);
-      }, 120);
+      resizeTimer = setTimeout(build, 120);
     }
     window.addEventListener("resize", onResize);
 
